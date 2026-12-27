@@ -19,3 +19,10 @@ jobs:
           persist-credentials: false
       - run: node --test testes/*.test.mjs
       - run: testes/testar.sh
+
+  # O workflow que os projetos chamam, de ponta a ponta e com os scripts da v1, neste próprio repositório.
+  completa:
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/flutter.yml
