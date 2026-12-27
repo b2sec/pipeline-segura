@@ -1,0 +1,16 @@
+title = "Pipeline Segura para Flutter"
+
+[extend]
+useDefault = true
+
+# A chave do Firebase que fica nestes arquivos vai dentro do app publicado e não é segredo: ela identifica o projeto.
+# O que protege os dados são as regras de segurança do Firebase e a restrição da chave no Google Cloud.
+[[allowlists]]
+description = "Chave pública do Firebase"
+targetRules = ["gcp-api-key", "generic-api-key"]
+paths = [
+  '''(^|/)google-services\.json$''',
+  '''(^|/)GoogleService-Info\.plist$''',
+  '''(^|/)firebase_options(_\w+)?\.dart$''',
+  '''(^|/)firebase_app_id_file\.json$''',
+]

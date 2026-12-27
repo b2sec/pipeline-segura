@@ -1,0 +1,16 @@
+- [alta] Biblioteca: atualizar dio
+- [alta] Código: android-confia-em-certificado-do-usuario em android/app/src/main/res/xml/network_security_config.xml
+- [alta] Código: android-trafego-sem-https em android/app/src/main/AndroidManifest.xml
+- [alta] Código: flutter-api-sem-https em lib/main.dart
+- [alta] Código: flutter-cifra-fraca em lib/main.dart
+- [alta] Código: flutter-env-dentro-do-app em pubspec.yaml
+- [alta] Código: flutter-segredo-em-shared-preferences em lib/main.dart
+- [alta] Código: flutter-segredo-no-log em lib/main.dart
+- [alta] Código: flutter-webview-ignora-erro-de-certificado em lib/main.dart
+- [alta] Código: ios-trafego-sem-https em ios/Runner/Info.plist
+- [crítica] Código: android-app-depuravel em android/app/src/main/AndroidManifest.xml
+- [crítica] Código: android-senha-da-assinatura-no-codigo em android/app/build.gradle
+- [crítica] Código: android-senha-da-assinatura-no-codigo em android/key.properties
+- [crítica] Código: flutter-certificado-aceito-sem-conferir em lib/main.dart
+- [crítica] Segredo: chave-de-assinatura em android/app/upload-keystore.jks
+- [crítica] Segredo: github-pat em lib/chaves.txt

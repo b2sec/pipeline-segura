@@ -1,0 +1,25 @@
+# Pipeline Segura, da B2SEC, para projetos Flutter: https://github.com/b2sec/pipeline-segura
+# Salve em .github/workflows/pipeline-segura.yml. As melhorias chegam sozinhas pela v1; não precisa baixar de novo.
+name: Pipeline Segura
+
+on:
+  push:
+    branches: [main, master] # se a sua branch principal tiver outro nome, troque aqui
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1" # segunda, 6h em Brasília: vulnerabilidade nova aparece sem ninguém mexer no código
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  pipeline-segura:
+    uses: b2sec/pipeline-segura/.github/workflows/flutter.yml@v1
+    permissions:
+      contents: read
+      issues: write # só o job que mantém as issues usa, e só na branch principal
+    with:
+      bloquear: false # true deixa a execução vermelha quando houver achado crítico
+    secrets:
+      # Opcional. Sem este secret no repositório, nada sai do seu GitHub.
+      painel: ${{ secrets.PAINEL_B2SEC_CODIGO }}

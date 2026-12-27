@@ -1,0 +1,10 @@
+name: Preparar a Pipeline Segura
+description: Deixa os scripts e as regras em $PIPELINE_SEGURA.
+runs:
+  using: composite
+  steps:
+    # O workflow roda no repositório que chama, então os scripts chegam por esta action, e não pelo checkout.
+    - shell: bash
+      env:
+        ACAO: ${{ github.action_path }}
+      run: echo "PIPELINE_SEGURA=$(cd "$ACAO/.." && pwd)" >> "$GITHUB_ENV"

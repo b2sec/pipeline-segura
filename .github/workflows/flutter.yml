@@ -1,0 +1,76 @@
+name: Pipeline Segura para Flutter
+
+# Cada projeto chama este arquivo (instalar/pipeline-segura.yml). Roda no GitHub de quem chama, com os minutos dele.
+on:
+  workflow_call:
+    inputs:
+      bloquear:
+        description: Deixa a execução vermelha quando houver achado crítico.
+        type: boolean
+        default: false
+    secrets:
+      painel:
+        description: Código do painel da B2SEC. Sem ele, nada sai do repositório.
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-segura-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  varredura:
+    name: Código, bibliotecas e segredos
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # histórico completo: segredo apagado num commit seguinte continua vazado
+          persist-credentials: false
+      - uses: b2sec/pipeline-segura/preparar@v1
+      - name: Varrer
+        env:
+          BLOQUEAR: ${{ inputs.bloquear }}
+        run: '"$PIPELINE_SEGURA/scripts/varrer.sh" "$RUNNER_TEMP/achados"'
+      - name: Guardar achados para as issues
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pipeline-segura
+          path: ${{ runner.temp }}/achados
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Separado da varredura para que só este job, e só na branch principal, possa escrever em issues e ler o código do painel.
+  issues:
+    name: Issues dos achados
+    needs: varredura
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: b2sec/pipeline-segura/preparar@v1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pipeline-segura
+          path: achados
+      - name: Atualizar as issues
+        run: |
+          # Scanner que quebrou não gera arquivo; as issues dele ficam como estão.
+          for origem in codigo bibliotecas segredos; do
+            [ ! -f "achados/$origem.json" ] || node "$PIPELINE_SEGURA/scripts/issues-achados.mjs" "$origem" "achados/$origem.json"
+          done
+      - name: Enviar achados ao painel da B2SEC
+        continue-on-error: true # painel fora do ar não pode atrapalhar o projeto
+        env:
+          PAINEL_B2SEC_CODIGO: ${{ secrets.painel }}
+        run: node "$PIPELINE_SEGURA/scripts/enviar-painel.mjs"

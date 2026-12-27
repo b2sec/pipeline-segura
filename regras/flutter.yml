@@ -1,0 +1,147 @@
+# Regras da B2SEC para Flutter, com o lado Android e iOS do mesmo projeto. Usam expressão regular porque o suporte do
+# Semgrep a Dart ainda é experimental. Crítica = impacto HIGH; alta = os demais. As mensagens não citam o trecho achado.
+rules:
+  # ---------- Dart ----------
+  - id: flutter-certificado-aceito-sem-conferir
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      O app aceita qualquer certificado, então quem estiver na mesma rede pode ler e alterar o tráfego, inclusive senhas.
+      Remova o callback. Se for só para desenvolvimento, restrinja com kDebugMode.
+    metadata: { category: security, cwe: "CWE-295", masvs: "MASVS-NETWORK-1", impact: HIGH, confidence: HIGH }
+    paths: { include: ["*.dart"], exclude: ["test/**", "integration_test/**"] }
+    patterns:
+      - pattern-regex: (badCertificateCallback|validateCertificate|onBadCertificate)\s*[:=]\s*\([^)]*\)\s*(=>\s*true\b|\{\s*return\s+true\s*;)
+      - pattern-not-regex: (?m)^\s*//.*$
+
+  - id: flutter-webview-ignora-erro-de-certificado
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A WebView segue em frente quando o certificado é inválido. Cancele a conexão, a não ser que o código confira antes
+      a impressão digital do certificado esperado.
+    metadata: { category: security, cwe: "CWE-295", masvs: "MASVS-NETWORK-1", impact: MEDIUM, confidence: MEDIUM }
+    paths: { include: ["*.dart"], exclude: ["test/**", "integration_test/**"] }
+    patterns:
+      - pattern-regex: ServerTrustAuthResponseAction\.PROCEED\b
+      - pattern-not-regex: (?m)^\s*//.*$
+
+  - id: flutter-segredo-em-shared-preferences
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Token ou senha guardado em SharedPreferences, que fica em texto aberto no aparelho. Use flutter_secure_storage, que
+      grava no Keychain (iOS) e no Keystore (Android).
+    metadata: { category: security, cwe: "CWE-312", masvs: "MASVS-STORAGE-1", impact: MEDIUM, confidence: MEDIUM }
+    paths: { include: ["*.dart"], exclude: ["test/**", "integration_test/**"] }
+    patterns:
+      - pattern-regex: (?i)\.setString\(\s*(['"])(?![^'"]*(fcm|push|device|firebase))[^'"]*(token|senha|password|passwd|secret|segredo|jwt|credential)[^'"]*\1
+      - pattern-not-regex: (?m)^\s*//.*$
+
+  - id: flutter-api-sem-https
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Chamada à API sem HTTPS: o tráfego passa aberto pela rede. Troque o endereço por https://.
+    metadata: { category: security, cwe: "CWE-319", masvs: "MASVS-NETWORK-1", impact: MEDIUM, confidence: MEDIUM }
+    paths: { include: ["*.dart"], exclude: ["test/**", "integration_test/**"] }
+    patterns:
+      - pattern-either:
+          - pattern-regex: (Uri\.parse\(|baseUrl\s*[:=])\s*['"]http://(?!localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)
+          - pattern-regex: Uri\.http\(\s*['"](?!localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)
+      - pattern-not-regex: (?m)^\s*//.*$
+
+  - id: flutter-segredo-no-log
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Token ou senha escrito no log. No app publicado, o log do aparelho continua recebendo print e debugPrint. Remova o
+      valor do texto.
+    metadata: { category: security, cwe: "CWE-532", masvs: "MASVS-STORAGE-2", impact: MEDIUM, confidence: MEDIUM }
+    paths: { include: ["*.dart"], exclude: ["test/**", "integration_test/**"] }
+    patterns:
+      - pattern-regex: (?i)\b(print|debugPrint|log)\([^;\n]*\$\{?[\w.]*(?<!fcm)(?<!push)(token|senha|password|passwd|secret|jwt)\b
+      - pattern-not-regex: (?m)^\s*//.*$
+
+  - id: flutter-cifra-fraca
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Cifra usada de um jeito que revela padrões do conteúdo: modo ECB ou vetor inicial (IV) fixo. Use AES-GCM com um IV
+      aleatório para cada mensagem.
+    metadata: { category: security, cwe: "CWE-327", masvs: "MASVS-CRYPTO-1", impact: MEDIUM, confidence: HIGH }
+    paths: { include: ["*.dart"], exclude: ["test/**", "integration_test/**"] }
+    patterns:
+      - pattern-either:
+          - pattern-regex: AESMode\.ecb\b
+          - pattern-regex: \bIV\.(fromUtf8|fromBase64|fromBase16)\(\s*['"]
+          - pattern-regex: \bIV\.allZerosOfLength\(
+      - pattern-not-regex: (?m)^\s*//.*$
+
+  - id: flutter-env-dentro-do-app
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      O arquivo .env está na lista de assets, então vai dentro do app publicado e qualquer pessoa consegue extrair. Deixe
+      ali só valores públicos e passe o que for segredo para o servidor.
+    metadata: { category: security, cwe: "CWE-522", masvs: "MASVS-STORAGE-1", impact: MEDIUM, confidence: HIGH }
+    paths: { include: ["pubspec.yaml"] }
+    pattern-regex: (?m)^\s*-\s+["']?(\S*/)?\.env[\w.]*["']?\s*$
+
+  # ---------- Android ----------
+  - id: android-app-depuravel
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      android:debuggable="true" no manifesto principal deixa qualquer pessoa com o aparelho na mão inspecionar o app e os
+      dados dele. Remova o atributo: o Flutter já liga a depuração só na versão de desenvolvimento.
+    metadata: { category: security, cwe: "CWE-489", masvs: "MASVS-RESILIENCE-4", impact: HIGH, confidence: HIGH }
+    paths: { include: ["AndroidManifest.xml"], exclude: ["**/src/debug/**", "**/src/profile/**"] }
+    pattern-regex: android:debuggable\s*=\s*"true"
+
+  - id: android-trafego-sem-https
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      O app Android aceita conexões sem HTTPS com qualquer servidor. Remova a permissão geral e, se algum endereço
+      precisar mesmo de HTTP, libere só ele em network_security_config.xml.
+    metadata: { category: security, cwe: "CWE-319", masvs: "MASVS-NETWORK-1", impact: MEDIUM, confidence: HIGH }
+    paths:
+      include: ["AndroidManifest.xml", "network_security_config.xml"]
+      exclude: ["**/src/debug/**", "**/src/profile/**"]
+    pattern-either:
+      - pattern-regex: android:usesCleartextTraffic\s*=\s*"true"
+      - pattern-regex: <base-config[^>]*cleartextTrafficPermitted\s*=\s*"true"
+
+  - id: android-confia-em-certificado-do-usuario
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      O app publicado confia em certificados instalados pelo usuário, o que facilita interceptar o tráfego. Deixe
+      src="user" só dentro de debug-overrides.
+    metadata: { category: security, cwe: "CWE-295", masvs: "MASVS-NETWORK-1", impact: MEDIUM, confidence: HIGH }
+    paths: { include: ["network_security_config.xml"], exclude: ["**/src/debug/**", "**/src/profile/**"] }
+    pattern-regex: <base-config\b[^>]*(?<!/)>(?:(?!</base-config>)[\s\S])*?src\s*=\s*"user"
+
+  - id: android-senha-da-assinatura-no-codigo
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A senha da chave que assina o app está no repositório. Quem tiver a chave e a senha publica uma versão falsa em seu
+      nome. Tire do Git, leia de key.properties fora do repositório ou de um secret, e troque a senha.
+    metadata: { category: security, cwe: "CWE-798", masvs: "MASVS-CODE-4", impact: HIGH, confidence: HIGH }
+    paths: { include: ["*.gradle", "*.gradle.kts", "key.properties"] }
+    pattern-either:
+      - pattern-regex: \b(storePassword|keyPassword)\s*=?\s*(['"])[^'"$\n]+\2
+      - pattern-regex: (?m)^\s*(storePassword|keyPassword)\s*=\s*(?!\s|["'$<]|findProperty|System|key|properties|project|local|file|null)\S+
+
+  # ---------- iOS ----------
+  - id: ios-trafego-sem-https
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      NSAllowsArbitraryLoads libera conexões sem HTTPS com qualquer servidor. Remova a chave e, se algum endereço precisar
+      mesmo, crie a exceção só para ele em NSExceptionDomains.
+    metadata: { category: security, cwe: "CWE-319", masvs: "MASVS-NETWORK-1", impact: MEDIUM, confidence: HIGH }
+    paths: { include: ["*.plist"] }
+    pattern-regex: <key>\s*NSAllowsArbitraryLoads\s*</key>\s*<true\s*/>
